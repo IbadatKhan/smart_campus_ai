@@ -295,13 +295,13 @@ class InteractiveCampusCLI:
         print(f"\n[+] Running benchmark comparison from '{start}' to '{goal}'...")
         results = self.facade.run_navigation_benchmark(start, goal)
 
-        print("\n" + "-" * 75)
-        print(f"{'Algorithm':<22} | {'Cost':<8} | {'Hops':<6} | {'Expanded':<10} | {'Time (ms)':<10}")
-        print("-" * 75)
+        print("\n" + "-" * 80)
+        print(f"{'Algorithm':<36} | {'Cost':<6} | {'Hops':<6} | {'Expanded':<10} | {'Time (ms)':<10}")
+        print("-" * 80)
         for algo, res in results.items():
             hops_count = max(0, len(res.path) - 1) if res.path else 0
-            print(f"{algo:<22} | {res.total_cost:<8.1f} | {hops_count:<6} | {res.nodes_expanded:<10} | {res.execution_time_ms:<10.3f}")
-        print("-" * 75)
+            print(f"{algo:<36} | {res.total_cost:<6.1f} | {hops_count:<6} | {res.nodes_expanded:<10} | {res.execution_time_ms:<10.3f}")
+        print("-" * 80)
 
     def _handle_gui_launch(self) -> None:
         """
