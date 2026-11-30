@@ -203,6 +203,18 @@ The backtracking search solver MUST implement the following classical AI heurist
 * **Least Constraining Value (LCV):** Order domain values by the number of choices ruled out for neighboring variables (pick value that leaves maximal options for others).
 * **Forward Checking (FC):** When a variable $X$ is assigned value $v$, immediately prune $v$ from domains of all unassigned variables connected to $X$ by a constraint. If any domain becomes empty, backtrack immediately.
 
+### 6.5 Individual Service Request Scheduling & Occupancy Resolution (Handout Section 11.6)
+* **Venue & Category Mapping:**
+  * `AI_Lab_Support` $\to$ `AI_Lab`
+  * `Viva_Scheduling` $\to$ `Exam_Hall`
+  * `Access_Request` $\to$ `Seminar_Room`
+  * `Maintenance` $\to$ `Science_Block`
+  * `Emergency_Help` $\to$ `Medical_Center`
+* **Occupancy Model:** Active campus venues maintain a timetable of allocated slots (e.g., Slot 2 in `AI_Lab` is pre-booked by a regular lab section).
+* **Sequential Conflict Reassignment:** When an incoming service request selects an occupied `preferred_slot`, the scheduler searches sequentially forward through domain $\{1, 2, 3, 4\}$ starting after the preferred slot (i.e. candidates $[s+1 \dots 4, 1 \dots s-1]$). The next feasible conflict-free slot is allocated with the canonical note:
+  > *"Preferred slot {X} was unavailable. Slot {Y} is the next feasible conflict-free assignment."*
+* **6-Group Timetable Trigger:** When a request specifies a `group_id` (e.g., `G4`), the CSP subsystem dispatches the full 6-group examination solver, assigns the conflict-free slot for the targeted group, and attaches the complete timetable mapping to the response.
+
 ---
 
 # 7. Artificial Neural Network (ANN) Priority Estimation Specification (Machine Learning Domain)
@@ -332,10 +344,23 @@ Every request submitted to the system maps to one of five distinct pipelines.
 ```
 
 ### 9.2 Universal Output Schema (Final Response)
+* **Canonical Decision Values (Handout Section 6, Pages 13–15):**
+  * `"completed"`: Returned for successfully resolved `Navigation_Only` requests.
+  * `"answered"`: Returned for successfully evaluated `Eligibility_Check` queries.
+  * `"accepted"`: Returned for successfully allocated `Booking_or_Scheduling` and `Full_Service_Request` workflows.
+  * `"rejected"`: Returned when any validation check, FOL gatekeeper rule, or CSP constraint is violated.
+
 ```json
 {
   "request_id": "REQ205",
   "decision": "accepted",
+  "router_output": {
+    "selected_pipeline": ["ANN", "Logic_KB", "CSP", "Search"],
+    "needs_ann": true,
+    "needs_logic": true,
+    "needs_csp": true,
+    "needs_search": true
+  },
   "priority": {
     "binary_priority": "urgent",
     "final_priority": "high",
@@ -343,13 +368,18 @@ Every request submitted to the system maps to one of five distinct pipelines.
   },
   "eligibility": {
     "allowed": true,
-    "explanation": "Ali has completed ProgrammingFundamentals and is enrolled in AI."
+    "entailed": true,
+    "explanation": "Ali is allowed to use AI lab support according to eligibility rules.",
+    "deduction_trace": [
+      "Applied [R1] with bindings {'x': 'Ali'} -> Inferred: Eligible(Ali, AI)"
+    ]
   },
   "assignment": {
     "assigned_room": "AI_Lab",
     "assigned_slot": 3,
     "destination": "AI_Lab",
-    "notes": "Preferred slot 2 was occupied. Assigned next available conflict-free slot 3."
+    "notes": "Preferred slot 2 was unavailable. Slot 3 is the next feasible conflict-free assignment.",
+    "timetable": {"REQ205": 3}
   },
   "route": {
     "algorithm_used": "A*",
@@ -357,7 +387,7 @@ Every request submitted to the system maps to one of five distinct pipelines.
     "cost": 6.0,
     "steps": 3
   },
-  "message": "Your request has been accepted. You are assigned AI_Lab in slot 3. Follow the recommended route."
+  "message": "Your request has been accepted. You are assigned AI_Lab in slot 3. Please follow the recommended route."
 }
 ```
 

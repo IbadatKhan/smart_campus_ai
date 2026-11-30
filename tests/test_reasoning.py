@@ -56,7 +56,7 @@ class TestSymbolicLogicKB(unittest.TestCase):
             category="AI_Lab_Support"
         )
         self.assertTrue(res.allowed)
-        self.assertIn("Access granted", res.explanation)
+        self.assertTrue("allowed" in res.explanation.lower() or "access granted" in res.explanation.lower())
 
     def test_viva_scheduling_role_authorization(self) -> None:
         """Faculty and staff can schedule vivas; students are rejected."""
@@ -120,12 +120,24 @@ class TestCSPScheduler(unittest.TestCase):
         """Ensure individual request scheduling allocates slot and room."""
         res = self.scheduler.schedule_service(
             request_id="REQ-101",
-            preferred_slot=2,
+            preferred_slot=1,
             priority_level="urgent"
         )
         self.assertTrue(res.success)
-        self.assertEqual(res.assigned_slot, 2)
+        self.assertEqual(res.assigned_slot, 1)
         self.assertEqual(res.assigned_room, "AI_Lab")
+
+    def test_service_request_slot_conflict_resolution(self) -> None:
+        """Preferred slot 2 is occupied in AI_Lab; scheduler must reassign to slot 3 (Handout 11.6)."""
+        res = self.scheduler.schedule_service(
+            request_id="REQ-ALI",
+            preferred_slot=2,
+            priority_level="high",
+            category="AI_Lab_Support"
+        )
+        self.assertTrue(res.success)
+        self.assertEqual(res.assigned_slot, 3)
+        self.assertIn("Preferred slot 2 was unavailable", res.notes)
 
 
 if __name__ == "__main__":

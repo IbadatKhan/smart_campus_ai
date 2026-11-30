@@ -5,7 +5,7 @@ Sits at Layer 2 <-> Layer 3 boundary over computational AI subsystems.
 Provides a single unified interface over all 4 AI engines with Day-1 stub fallbacks.
 """
 
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Tuple
 from core.contracts import (
     IAIEngineFacade,
     IRouteFinder,
@@ -78,21 +78,36 @@ class _StubLogicVerifier(ILogicVerifier):
 
 
 class _StubScheduler(IScheduler):
-    def schedule_service(self, request_id: str, preferred_slot: Optional[int], priority_level: str) -> CSPResult:
-        slot = preferred_slot if preferred_slot is not None and preferred_slot > 0 else 1
+    def schedule_service(
+        self,
+        request_id: str,
+        preferred_slot: Optional[int],
+        priority_level: str,
+        category: str = "AI_Lab_Support",
+        group_id: str = ""
+    ) -> CSPResult:
+        slot = preferred_slot if preferred_slot is not None and preferred_slot in [1, 2, 3, 4] else 2
+        assigned_room = "AI_Lab" if category == "AI_Lab_Support" else "Exam_Hall"
         return CSPResult(
             success=True,
-            assigned_room="AI_Lab",
+            decision="accepted",
+            assigned_room=assigned_room,
             assigned_slot=slot,
-            destination="AI_Lab",
-            notes=f"Assigned slot {slot} in AI_Lab for priority '{priority_level}'."
+            destination=assigned_room,
+            notes=f"Assigned slot {slot} in {assigned_room} for priority '{priority_level}'."
         )
 
-    def solve_group_timetable(self, groups: List[str], domains: Dict[str, List[int]]) -> CSPResult:
-        assigned = {g: (i + 1) for i, g in enumerate(groups)}
+    def solve_group_timetable(
+        self,
+        groups: Optional[List[str]] = None,
+        domains: Optional[Dict[str, List[int]]] = None
+    ) -> CSPResult:
+        g_list = groups or ["G1", "G2", "G3", "G4", "G5", "G6"]
+        assigned = {g: (i % 4 + 1) for i, g in enumerate(g_list)}
         return CSPResult(
             success=True,
-            assigned_room="Seminar_Room",
+            decision="accepted",
+            assigned_room="Exam_Hall",
             assigned_slot=1,
             notes="6-group conflict-free timetable solved successfully.",
             timetable=assigned
@@ -130,6 +145,18 @@ class AIEngineFacade(IAIEngineFacade):
     def run_benchmark(self, start_node: str, goal_node: str) -> Dict[str, RouteResult]:
         return self._nav.run_benchmark(start_node, goal_node)
 
+    def get_landmark_coordinates(self) -> Dict[str, Tuple[float, float]]:
+        if hasattr(self._nav, 'graph'):
+            return dict(self._nav.graph.COORDINATES)
+        from ai_engines.navigation.campus_graph import CampusGraph
+        return dict(CampusGraph.COORDINATES)
+
+    def get_map_edges(self) -> List[Tuple[str, str, float]]:
+        if hasattr(self._nav, 'graph'):
+            return list(self._nav.graph.RAW_EDGES)
+        from ai_engines.navigation.campus_graph import CampusGraph
+        return list(CampusGraph.RAW_EDGES)
+
     # --- Neural ANN Delegations ---
     def classify_binary_urgency(self, feature_vector: List[float]) -> str:
         return self._ann.classify_binary_urgency(feature_vector)
@@ -145,8 +172,19 @@ class AIEngineFacade(IAIEngineFacade):
         return self._logic.query_fact(fol_query_string)
 
     # --- CSP Scheduler Delegations ---
-    def schedule_service(self, request_id: str, preferred_slot: Optional[int], priority_level: str) -> CSPResult:
-        return self._csp.schedule_service(request_id, preferred_slot, priority_level)
+    def schedule_service(
+        self,
+        request_id: str,
+        preferred_slot: Optional[int],
+        priority_level: str,
+        category: str = "AI_Lab_Support",
+        group_id: str = ""
+    ) -> CSPResult:
+        return self._csp.schedule_service(request_id, preferred_slot, priority_level, category, group_id)
 
-    def solve_group_timetable(self, groups: List[str], domains: Dict[str, List[int]]) -> CSPResult:
+    def solve_group_timetable(
+        self,
+        groups: Optional[List[str]] = None,
+        domains: Optional[Dict[str, List[int]]] = None
+    ) -> CSPResult:
         return self._csp.solve_group_timetable(groups, domains)

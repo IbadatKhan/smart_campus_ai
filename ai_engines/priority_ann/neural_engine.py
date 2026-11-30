@@ -50,32 +50,32 @@ class MultilayerPerceptron:
     def __init__(self) -> None:
         # Layer 1: 7 inputs -> 4 hidden neurons
         self.w1: List[List[float]] = [
-            [ 0.0,  0.0,  0.0,  0.0],  # Role
-            [ 0.0,  0.0,  0.1,  0.2],  # Category
-            [-0.5, -0.1,  0.3,  0.5],  # Severity
-            [-0.5, -0.1,  0.3,  0.5],  # Time Sensitivity
-            [-0.1,  0.0,  0.1,  0.1],  # Crowd Level
-            [ 0.0,  0.0,  0.0,  0.0],  # Distance
-            [ 0.0,  0.0,  0.0,  0.0],  # Eligibility
+            [ 0.0,   0.0,   0.0,   0.0 ],  # Role
+            [ 0.0,   0.0,   0.0,   0.1 ],  # Category
+            [-0.4,  -0.1,   0.35,  0.55],  # Severity
+            [-0.4,  -0.1,   0.35,  0.55],  # Time Sensitivity
+            [-0.1,   0.0,   0.1,   0.1 ],  # Crowd Level
+            [ 0.0,   0.0,   0.0,   0.0 ],  # Distance
+            [ 0.0,   0.0,   0.0,   0.0 ],  # Eligibility
         ]
-        self.b1: List[float] = [4.0, 1.5, -2.5, -7.0]
+        self.b1: List[float] = [3.5, 1.5, -2.5, -9.4]
 
         # Layer 2: 4 hidden -> 3 hidden neurons
         self.w2: List[List[float]] = [
             [ 1.5,  0.0, -0.5],
             [ 0.0,  1.5,  0.0],
             [-0.5,  0.5,  1.2],
-            [-1.0, -0.5,  2.0],
+            [-1.0, -0.5,  2.2],
         ]
-        self.b2: List[float] = [0.0, 0.0, -0.5]
+        self.b2: List[float] = [0.0, 0.0, -0.2]
 
         # Layer 3: 3 hidden -> 4 output classes [low, normal, high, urgent]
         self.w3: List[List[float]] = [
             [ 2.5, -0.5, -1.0, -2.0],
             [-0.5,  2.0,  0.5, -1.5],
-            [-2.0, -0.5,  1.8,  3.0],
+            [-2.0, -0.5,  1.0,  1.8],
         ]
-        self.b3: List[float] = [1.0, 0.5, 0.0, -1.0]
+        self.b3: List[float] = [0.5, 0.5, -1.5, -4.5]
 
     @staticmethod
     def relu(z: float) -> float:

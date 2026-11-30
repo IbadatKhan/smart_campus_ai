@@ -62,12 +62,30 @@ class InteractiveCampusCLI:
         print("          FAST-NUCES Fall 2026 - AI Lab Capstone")
         print("=" * 65)
 
+    def _prompt_int(self, prompt_text: str, default: int, min_val: int = 1, max_val: int = 10) -> int:
+        """
+        Prompts user for integer input with bounds validation to avoid accepting incorrect data.
+        Complies with Handout Page 2 (add exceptions where required to avoid accepting incorrect data).
+        """
+        while True:
+            raw = input(f"{prompt_text} [{min_val}-{max_val}, default {default}]: ").strip()
+            if not raw:
+                return default
+            try:
+                val = int(raw)
+                if min_val <= val <= max_val:
+                    return val
+                print(f"[!] Error: Value must be between {min_val} and {max_val}. Please re-enter.")
+            except ValueError:
+                print(f"[!] Error: Non-numeric input '{raw}'. Please enter an integer between {min_val} and {max_val}.")
+
     def _handle_custom_request(self) -> None:
         """
         Collects structured form input fields tailored to the chosen request type.
         Builds a UniversalRequest DTO and dispatches it through CoreFacade.
+        Complies with Handout Section 1 (CLI-Based Structured Form) and Section 2.
         """
-        print("\n--- Submit Custom Campus Request ---")
+        print("\n--- Submit Custom Campus Request (Structured Form) ---")
         name = input("Enter Name [default: Ali]: ").strip() or "Ali"
 
         print("Roles: [1] student  [2] instructor  [3] staff")
@@ -95,6 +113,7 @@ class InteractiveCampusCLI:
         category = "AI_Lab_Support"
         query_str = ""
         preferred_slot = 2
+        group_id = ""
         sev = 5
         time_sens = 5
         crowd = 5
@@ -110,31 +129,32 @@ class InteractiveCampusCLI:
             query_str = input("Query [default: UsesLab(DrKhan, Lab1)]: ").strip() or "UsesLab(DrKhan, Lab1)"
 
         elif req_type == "Booking_or_Scheduling":
-            category = input("Category (AI_Lab_Support / Viva_Scheduling) [default: AI_Lab_Support]: ").strip() or "AI_Lab_Support"
+            print("\nCategories: [1] AI_Lab_Support  [2] Viva_Scheduling  [3] Access_Request")
+            c_choice = input("Select Category [1-3, default 1]: ").strip()
+            category = {"1": "AI_Lab_Support", "2": "Viva_Scheduling", "3": "Access_Request"}.get(c_choice, "AI_Lab_Support")
             curr_loc = input("Current Location [default: Hostel]: ").strip() or "Hostel"
-            slot_str = input("Preferred Slot (1-4) [default 2]: ").strip() or "2"
-            preferred_slot = int(slot_str) if slot_str.isdigit() else 2
+            preferred_slot = self._prompt_int("Preferred Slot", default=2, min_val=1, max_val=4)
+            if category == "Viva_Scheduling":
+                group_id = input("Group ID for Viva (e.g. G1 to G6, default G4): ").strip().upper() or "G4"
 
         elif req_type in ["Urgent_Service_Request", "Full_Service_Request"]:
-            category = input("Category [default: AI_Lab_Support]: ").strip() or "AI_Lab_Support"
+            print("\nCategories: [1] AI_Lab_Support  [2] Maintenance  [3] Emergency_Help")
+            c_choice = input("Select Category [1-3, default 1]: ").strip()
+            category = {"1": "AI_Lab_Support", "2": "Maintenance", "3": "Emergency_Help"}.get(c_choice, "AI_Lab_Support")
             curr_loc = input("Current Location [default: Hostel]: ").strip() or "Hostel"
-            dest = input("Destination [default: AI_Lab]: ").strip() or "AI_Lab"
-            slot_str = input("Preferred Slot (1-4) [default 2]: ").strip() or "2"
-            preferred_slot = int(slot_str) if slot_str.isdigit() else 2
+            dest = input("Destination Landmark [default: AI_Lab]: ").strip() or "AI_Lab"
+            preferred_slot = self._prompt_int("Preferred Slot", default=2, min_val=1, max_val=4)
 
-            sev_str = input("Severity (1-10) [default 8]: ").strip() or "8"
-            sev = int(sev_str) if sev_str.isdigit() else 8
-
-            time_str = input("Time Sensitivity (1-10) [default 9]: ").strip() or "9"
-            time_sens = int(time_str) if time_str.isdigit() else 9
-
-            crowd_str = input("Crowd Level (1-10) [default 5]: ").strip() or "5"
-            crowd = int(crowd_str) if crowd_str.isdigit() else 5
-
+            sev = self._prompt_int("Severity", default=8 if req_type == "Full_Service_Request" else 9, min_val=1, max_val=10)
+            time_sens = self._prompt_int("Time Sensitivity", default=9 if req_type == "Full_Service_Request" else 10, min_val=1, max_val=10)
+            crowd = self._prompt_int("Crowd Level", default=5, min_val=1, max_val=10)
             desc = input("Description Note (optional): ").strip()
 
+        # Build UniversalRequest with dynamic ID
+        import time
+        req_id = f"REQ-{int(time.time()) % 10000:04d}"
         req = UniversalRequest(
-            request_id="REQ-USER-001",
+            request_id=req_id,
             name=name,
             role=role,
             request_type=req_type,
@@ -142,6 +162,7 @@ class InteractiveCampusCLI:
             current_location=curr_loc,
             destination=dest,
             preferred_slot=preferred_slot,
+            group_id=group_id,
             severity=sev,
             time_sensitivity=time_sens,
             crowd_level=crowd,
@@ -156,23 +177,101 @@ class InteractiveCampusCLI:
     def _handle_preset_scenarios(self) -> None:
         """
         Executes pre-configured canonical test scenarios demonstrating each pipeline.
+        Complies with Handout Sections 9, 10, 11 (Pages 44-51).
         """
-        print("\n--- Canonical Pre-Set Test Scenarios (from SRS) ---")
-        print("  [1] Ali: Full Service Request for AI Lab Support")
-        print("  [2] Dr. Khan: Instructor Lab Access Verification (FOL Query)")
-        print("  [3] Sara: Presentation Slot Scheduling (CSP)")
-        print("  [4] Usman: Urgent Equipment Maintenance (High ANN Severity)")
+        print("\n--- Canonical Pre-Set Test Scenarios (from Handouts & SRS) ---")
+        print("  [1] Ali: Full Service Request (AI Lab Support, Slot Conflict -> Slot 3, Route)")
+        print("  [2] Dr. Khan: Instructor Lab Access Verification (FOL Query -> Entailed)")
+        print("  [3] Sara: Prerequisite Missing (Security Gatekeeper Rejection Test)")
+        print("  [4] Group G4: 6-Group Viva Timetable CSP Solver (MRV, Degree, LCV, FC)")
         print("  [5] Guest: Navigation Only (Main Gate to Cafeteria)")
-        print("  [6] Unregistered User: Security Gatekeeper Rejection Test")
+        print("  [6] Unregistered User: Input Validation Rejection Test")
 
         s_choice = input("\nSelect scenario [1-6]: ").strip()
         scenarios = {
-            "1": UniversalRequest("REQ-101", "Ali", "student", "Full_Service_Request", "AI_Lab_Support", "Hostel", "AI_Lab", 2, 8, 9, 5),
-            "2": UniversalRequest("REQ-102", "DrKhan", "instructor", "Eligibility_Check", "Access_Request", "Admin_Block", "AI_Lab", 1, 3, 2, 2, query="UsesLab(DrKhan, Lab1)"),
-            "3": UniversalRequest("REQ-103", "Sara", "student", "Booking_or_Scheduling", "Viva_Scheduling", "Library", "Seminar_Room", 2, 4, 4, 3),
-            "4": UniversalRequest("REQ-104", "Usman", "staff", "Urgent_Service_Request", "Maintenance", "Science_Block", "Exam_Hall", 3, 9, 10, 6),
-            "5": UniversalRequest("REQ-105", "Guest", "student", "Navigation_Only", "Access_Request", "Main_Gate", "Cafeteria", 1, 1, 1, 2),
-            "6": UniversalRequest("REQ-106", "Intruder", "unregistered", "Full_Service_Request", "Access_Request", "Hostel", "Admin_Block", 1, 5, 5, 5)
+            "1": UniversalRequest(
+                request_id="REQ-101",
+                name="Ali",
+                role="student",
+                request_type="Full_Service_Request",
+                category="AI_Lab_Support",
+                current_location="Hostel",
+                destination="AI_Lab",
+                preferred_slot=2,
+                severity=8,
+                time_sensitivity=9,
+                crowd_level=5,
+                eligibility_claim=True,
+                description_note="Need urgent help before practical evaluation."
+            ),
+            "2": UniversalRequest(
+                request_id="REQ-102",
+                name="DrKhan",
+                role="instructor",
+                request_type="Eligibility_Check",
+                category="Access_Request",
+                current_location="Admin_Block",
+                destination="AI_Lab",
+                preferred_slot=1,
+                severity=3,
+                time_sensitivity=2,
+                crowd_level=2,
+                query="UsesLab(DrKhan, Lab1)"
+            ),
+            "3": UniversalRequest(
+                request_id="REQ-103",
+                name="Sara",
+                role="student",
+                request_type="Booking_or_Scheduling",
+                category="AI_Lab_Support",
+                current_location="Library",
+                destination="AI_Lab",
+                preferred_slot=1,
+                severity=4,
+                time_sensitivity=4,
+                crowd_level=3,
+                eligibility_claim=False
+            ),
+            "4": UniversalRequest(
+                request_id="REQ-104",
+                name="DrKhan",
+                role="instructor",
+                request_type="Booking_or_Scheduling",
+                category="Viva_Scheduling",
+                current_location="Admin_Block",
+                destination="Exam_Hall",
+                preferred_slot=2,
+                group_id="G4",
+                severity=4,
+                time_sensitivity=5,
+                crowd_level=3
+            ),
+            "5": UniversalRequest(
+                request_id="REQ-105",
+                name="Guest",
+                role="student",
+                request_type="Navigation_Only",
+                category="Access_Request",
+                current_location="Main_Gate",
+                destination="Cafeteria",
+                preferred_slot=1,
+                severity=1,
+                time_sensitivity=1,
+                crowd_level=2
+            ),
+            "6": UniversalRequest(
+                request_id="REQ-106",
+                name="Intruder",
+                role="unregistered",
+                request_type="Full_Service_Request",
+                category="Access_Request",
+                current_location="Hostel",
+                destination="Admin_Block",
+                preferred_slot=9,
+                severity=5,
+                time_sensitivity=5,
+                crowd_level=5
+            )
         }
 
         req = scenarios.get(s_choice)
@@ -187,7 +286,7 @@ class InteractiveCampusCLI:
     def _handle_benchmark(self) -> None:
         """
         Runs the 9-algorithm pathfinding benchmark between two landmarks.
-        Displays comparative cost, step count, expanded nodes, and runtime in ms.
+        Displays comparative cost, hop count (steps), expanded nodes, and runtime in ms.
         """
         print("\n--- 9-Algorithm Pathfinding Benchmark Suite ---")
         start = input("Start Landmark [default: Main_Gate]: ").strip() or "Main_Gate"
@@ -200,7 +299,8 @@ class InteractiveCampusCLI:
         print(f"{'Algorithm':<22} | {'Cost':<8} | {'Hops':<6} | {'Expanded':<10} | {'Time (ms)':<10}")
         print("-" * 75)
         for algo, res in results.items():
-            print(f"{algo:<22} | {res.total_cost:<8.1f} | {len(res.path):<6} | {res.nodes_expanded:<10} | {res.execution_time_ms:<10.3f}")
+            hops_count = max(0, len(res.path) - 1) if res.path else 0
+            print(f"{algo:<22} | {res.total_cost:<8.1f} | {hops_count:<6} | {res.nodes_expanded:<10} | {res.execution_time_ms:<10.3f}")
         print("-" * 75)
 
     def _handle_gui_launch(self) -> None:
@@ -217,12 +317,23 @@ class InteractiveCampusCLI:
     def render_response(self, response: FinalResponse) -> None:
         """
         Renders a standardized ASCII Decision Card summarizing the multi-module output.
+        Complies with Handout Section 6 response templates (Pages 13-15).
         """
-        status_banner = " [ACCEPTED] " if response.decision == "accepted" else " [REJECTED] "
+        banner_map = {
+            "accepted": " [ACCEPTED] ",
+            "completed": " [COMPLETED] ",
+            "answered": " [ANSWERED] ",
+            "rejected": " [REJECTED] "
+        }
+        status_banner = banner_map.get(response.decision, f" [{response.decision.upper()}] ")
         print("\n" + "=" * 65)
         print(f" DECISION RESULT: {status_banner}")
         print(f" Request ID: {response.request_id}")
         print("=" * 65)
+
+        if response.router_output:
+            ro = response.router_output
+            print(f" • Router Pipeline      : {' -> '.join(ro.selected_pipeline)}")
 
         if response.priority:
             p = response.priority
@@ -232,20 +343,29 @@ class InteractiveCampusCLI:
         if response.eligibility:
             e = response.eligibility
             status = "AUTHORIZED" if e.allowed else "ACCESS DENIED"
-            print(f" • Gatekeeper Logic     : {status}")
+            print(f" • Gatekeeper Logic     : {status} (Entailed: {e.entailed})")
             print(f"   Reason               : {e.explanation}")
+            if e.deduction_trace:
+                print("   Deduction Trace      :")
+                for idx, step in enumerate(e.deduction_trace, 1):
+                    print(f"     {idx}. {step}")
 
         if response.assignment:
             a = response.assignment
-            print(f" • CSP Room Allocated   : {a.assigned_room} (Slot {a.assigned_slot})")
+            slot_text = f"Slot {a.assigned_slot}" if a.assigned_slot is not None else "None"
+            print(f" • CSP Room Allocated   : {a.assigned_room} ({slot_text})")
             if a.notes:
                 print(f"   Notes                : {a.notes}")
+            if a.timetable and len(a.timetable) > 1:
+                tt_summary = ", ".join(f"{k}:Slot {v}" for k, v in sorted(a.timetable.items()))
+                print(f"   Full Timetable       : {tt_summary}")
 
         if response.route and response.route.path:
             r = response.route
             print(f" • Navigation Engine    : {r.algorithm_used}")
             print(f"   Optimal Route        : {' -> '.join(r.path)}")
-            print(f"   Walking Cost         : {r.total_cost:.1f} minutes ({len(r.path) - 1} hops)")
+            hops_val = max(0, len(r.path) - 1)
+            print(f"   Walking Cost         : {r.total_cost:.1f} km ({hops_val} hops, {r.steps} steps)")
 
         print("-" * 65)
         print(f" Summary: {response.message}")

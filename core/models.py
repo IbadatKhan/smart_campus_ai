@@ -53,14 +53,27 @@ class PriorityResult:
 class LogicResult:
     """Symbolic reasoning and authorization deduction result."""
     allowed: bool = False
+    entailed: bool = False
     explanation: str = ""
     deduction_trace: List[str] = field(default_factory=list)
+
+
+@dataclass
+class RouterOutput:
+    """Router control object specifying the dispatched pipeline and active flags (Handout Section 7.3)."""
+    request_id: str = ""
+    selected_pipeline: List[str] = field(default_factory=list)
+    needs_ann: bool = False
+    needs_logic: bool = False
+    needs_csp: bool = False
+    needs_search: bool = False
 
 
 @dataclass
 class CSPResult:
     """Constraint satisfaction room and timetable assignment result."""
     success: bool = False
+    decision: str = "accepted"
     assigned_room: str = ""
     assigned_slot: Optional[int] = None
     destination: str = ""
@@ -83,9 +96,10 @@ class RouteResult:
 class FinalResponse:
     """Unified system decision response returned to the presentation layer."""
     request_id: str = ""
-    decision: str = "pending"  # "accepted", "rejected"
+    decision: str = "pending"  # "completed", "answered", "accepted", "rejected"
     priority: Optional[PriorityResult] = None
     eligibility: Optional[LogicResult] = None
     assignment: Optional[CSPResult] = None
     route: Optional[RouteResult] = None
+    router_output: Optional[RouterOutput] = None
     message: str = ""

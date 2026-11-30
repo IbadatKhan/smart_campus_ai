@@ -9,7 +9,6 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 from typing import Dict, List, Tuple, Optional
 from core.core_facade import CoreFacade
-from ai_engines.navigation.campus_graph import CampusGraph
 
 
 class CampusVisualizerGUI:
@@ -38,6 +37,10 @@ class CampusVisualizerGUI:
         self.highlighted_edges: List[int] = []
         self.highlighted_nodes: List[int] = []
 
+        # Retrieve topological graph data via CoreFacade
+        self.coordinates = self.facade.get_landmark_coordinates()
+        self.edges = self.facade.get_map_edges()
+
         self._build_ui()
         self._draw_base_graph()
 
@@ -58,7 +61,7 @@ class CampusVisualizerGUI:
         ctrl_frame = ttk.LabelFrame(self.root, text=" Navigation Controls ", padding=10)
         ctrl_frame.pack(side=tk.TOP, fill=tk.X, padx=12, pady=8)
 
-        landmarks = list(CampusGraph.COORDINATES.keys())
+        landmarks = list(self.coordinates.keys()) if self.coordinates else ["Hostel", "AI_Lab"]
 
         # Start landmark selection
         ttk.Label(ctrl_frame, text="Start:").grid(row=0, column=0, padx=4, sticky=tk.W)
@@ -109,9 +112,11 @@ class CampusVisualizerGUI:
         self.highlighted_nodes.clear()
 
         # 1. Draw 19 raw edges with weights
-        for u, v, weight in CampusGraph.RAW_EDGES:
-            ux, uy = self._coord_to_canvas(*CampusGraph.COORDINATES[u])
-            vx, vy = self._coord_to_canvas(*CampusGraph.COORDINATES[v])
+        for u, v, weight in self.edges:
+            if u not in self.coordinates or v not in self.coordinates:
+                continue
+            ux, uy = self._coord_to_canvas(*self.coordinates[u])
+            vx, vy = self._coord_to_canvas(*self.coordinates[v])
 
             # Draw edge line
             self.canvas.create_line(ux, uy, vx, vy, fill="#94a3b8", width=2, tags="edge")
@@ -122,7 +127,7 @@ class CampusVisualizerGUI:
 
         # 2. Draw 13 landmark nodes
         radius = 18
-        for name, (x, y) in CampusGraph.COORDINATES.items():
+        for name, (x, y) in self.coordinates.items():
             cx, cy = self._coord_to_canvas(x, y)
             self.canvas.create_oval(
                 cx - radius, cy - radius, cx + radius, cy + radius,
@@ -161,15 +166,19 @@ class CampusVisualizerGUI:
         for i in range(len(path) - 1):
             u = path[i]
             v = path[i + 1]
-            ux, uy = self._coord_to_canvas(*CampusGraph.COORDINATES[u])
-            vx, vy = self._coord_to_canvas(*CampusGraph.COORDINATES[v])
+            if u not in self.coordinates or v not in self.coordinates:
+                continue
+            ux, uy = self._coord_to_canvas(*self.coordinates[u])
+            vx, vy = self._coord_to_canvas(*self.coordinates[v])
             line_id = self.canvas.create_line(ux, uy, vx, vy, fill="#ea580c", width=5)
             self.highlighted_edges.append(line_id)
 
         # Highlight path nodes
         radius = 20
         for node in path:
-            cx, cy = self._coord_to_canvas(*CampusGraph.COORDINATES[node])
+            if node not in self.coordinates:
+                continue
+            cx, cy = self._coord_to_canvas(*self.coordinates[node])
             fill_color = "#22c55e" if node == path[0] else ("#ef4444" if node == path[-1] else "#fbbf24")
             node_id = self.canvas.create_oval(
                 cx - radius, cy - radius, cx + radius, cy + radius,
@@ -180,13 +189,14 @@ class CampusVisualizerGUI:
             txt_id = self.canvas.create_text(cx, cy, text=node[:3], fill="#ffffff", font=("Segoe UI", 8, "bold"))
             self.highlighted_nodes.append(txt_id)
 
-        self.status_var.set(f"Optimal Path Found (A*): {' -> '.join(path)}  |  Total Cost: {cost:.1f} km  |  Hops: {len(path)-1}")
+        hops = max(0, len(path) - 1)
+        self.status_var.set(f"Optimal Path Found (A*): {' -> '.join(path)}  |  Total Cost: {cost:.1f} km  |  Hops: {hops}")
         self.output_text.delete("1.0", tk.END)
         self.output_text.insert(
             tk.END,
             f"Algorithm: A* (Admissible Euclidean Heuristic)\n"
             f"Path Sequence: {' -> '.join(path)}\n"
-            f"Metrics: Cost = {cost:.1f} km | Hops = {len(path)-1} | Nodes Expanded = {astar_res.nodes_expanded} | Runtime = {astar_res.execution_time_ms:.3f} ms"
+            f"Metrics: Cost = {cost:.1f} km | Hops = {hops} | Nodes Expanded = {astar_res.nodes_expanded} | Runtime = {astar_res.execution_time_ms:.3f} ms"
         )
 
     def _on_run_benchmark(self) -> None:
@@ -203,7 +213,8 @@ class CampusVisualizerGUI:
         self.output_text.insert(tk.END, f"Benchmark Comparison: {start} -> {goal}\n" + div + header + div)
 
         for algo, r in results.items():
-            line = f"{algo:<36} | {r.total_cost:<8.1f} | {len(r.path):<6} | {r.nodes_expanded:<10} | {r.execution_time_ms:<10.3f}\n"
+            hops = max(0, len(r.path) - 1)
+            line = f"{algo:<36} | {r.total_cost:<8.1f} | {hops:<6} | {r.nodes_expanded:<10} | {r.execution_time_ms:<10.3f}\n"
             self.output_text.insert(tk.END, line)
 
         self.status_var.set(f"Completed 9-algorithm benchmark between '{start}' and '{goal}'. See table below.")

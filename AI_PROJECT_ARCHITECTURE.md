@@ -215,12 +215,23 @@ class IScheduler(ABC):
     """Abstract port for CSP resource and timetable allocation."""
 
     @abstractmethod
-    def schedule_service(self, request_id: str, preferred_slot: Optional[int], priority_level: str) -> CSPResult:
+    def schedule_service(
+        self,
+        request_id: str,
+        preferred_slot: Optional[int],
+        priority_level: str,
+        category: str = "AI_Lab_Support",
+        group_id: str = ""
+    ) -> CSPResult:
         """Assigns conflict-free room and time slot for a service request."""
         pass
 
     @abstractmethod
-    def solve_group_timetable(self, groups: List[str], domains: Dict[str, List[int]]) -> CSPResult:
+    def solve_group_timetable(
+        self,
+        groups: Optional[List[str]] = None,
+        domains: Optional[Dict[str, List[int]]] = None
+    ) -> CSPResult:
         """Solves the 6-group viva examination scheduling constraint satisfaction problem."""
         pass
 
@@ -384,8 +395,8 @@ class CSPScheduler(IScheduler):
     def order_domain_values_lcv(self, var: str, domains: Dict[str, List[int]]) -> List[int]: pass
     def forward_check(self, var: str, val: int, domains: Dict[str, List[int]]) -> Optional[Dict[str, List[int]]]: pass
     def solve_backtracking(self) -> Optional[Dict[str, int]]: pass
-    def schedule_service(self, request_id: str, preferred_slot: Optional[int], priority_level: str) -> CSPResult: pass
-    def solve_group_timetable(self, groups: List[str], domains: Dict[str, List[int]]) -> CSPResult: pass
+    def schedule_service(self, request_id: str, preferred_slot: Optional[int], priority_level: str, category: str = "AI_Lab_Support", group_id: str = "") -> CSPResult: pass
+    def solve_group_timetable(self, groups: Optional[List[str]] = None, domains: Optional[Dict[str, List[int]]] = None) -> CSPResult: pass
 ```
 
 ---

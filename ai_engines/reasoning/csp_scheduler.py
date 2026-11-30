@@ -95,36 +95,116 @@ class CSPScheduler(IScheduler):
     """
     Backtracking CSP solver with heuristics and forward checking.
     Implements IScheduler for service requests and timetable optimization.
+    Complies with Handout Section 3.5 & Section 11.6 (Conflict-free slot assignment).
     """
+
+    # Campus room and slot occupancy model (Handout Section 11.6)
+    DEFAULT_OCCUPANCY: Dict[str, Dict[int, str]] = {
+        "AI_Lab": {2: "Pre_Scheduled_AI_Lab_Session"},  # Slot 2 in AI_Lab is occupied!
+        "Exam_Hall": {1: "Midterm_Evaluation", 2: "Faculty_Review"},
+        "Seminar_Room": {1: "Invited_Colloquium"},
+        "Science_Block": {4: "Apparatus_Sterilization"}
+    }
+
+    CATEGORY_ROOM_MAP: Dict[str, str] = {
+        "AI_Lab_Support": "AI_Lab",
+        "Viva_Scheduling": "Exam_Hall",
+        "Access_Request": "Seminar_Room",
+        "Maintenance": "Science_Block",
+        "Emergency_Help": "Medical_Center"
+    }
 
     def __init__(self, problem: Optional[TimetableCSPProblem] = None) -> None:
         self.problem = problem or TimetableCSPProblem()
+        # Active occupancy registry: room -> {slot: booking_id}
+        self.occupancy: Dict[str, Dict[int, str]] = {
+            room: dict(slots) for room, slots in self.DEFAULT_OCCUPANCY.items()
+        }
 
     # =========================================================================
     # High-Level IScheduler Port Methods
     # =========================================================================
 
     def schedule_service(
-        self, request_id: str, preferred_slot: Optional[int], priority_level: str
+        self,
+        request_id: str,
+        preferred_slot: Optional[int],
+        priority_level: str,
+        category: str = "AI_Lab_Support",
+        group_id: str = ""
     ) -> CSPResult:
         """
         Allocates conflict-free facility room and time slot for an incoming request.
-        High/urgent priority requests receive their preferred slot or nearest available.
+        If group_id is supplied, solves the full 6-group examination CSP timetable.
+        If preferred slot has a collision, finds the next feasible conflict-free slot.
+        Complies with Handout Section 11.6 (Occupancy resolution).
         """
+        # If this is a group viva scheduling request with group_id, run 6-group CSP solver
+        if group_id and group_id.strip():
+            clean_gid = group_id.strip().upper()
+            tt_res = self.solve_group_timetable()
+            if tt_res.success and clean_gid in tt_res.timetable:
+                assigned_slot = tt_res.timetable[clean_gid]
+                return CSPResult(
+                    success=True,
+                    decision="accepted",
+                    assigned_room="Exam_Hall",
+                    assigned_slot=assigned_slot,
+                    destination="Exam_Hall",
+                    notes=f"Group {clean_gid} allocated conflict-free slot {assigned_slot} in Exam_Hall via 6-group CSP.",
+                    timetable=tt_res.timetable
+                )
+
+        # Standard facility room allocation based on category
+        clean_cat = (category or "").strip()
+        assigned_room = self.CATEGORY_ROOM_MAP.get(clean_cat, "AI_Lab")
         valid_slots = [1, 2, 3, 4]
         target_slot = preferred_slot if preferred_slot in valid_slots else 2
-        assigned_room = "AI_Lab"
 
-        # High priority allocation logic
-        is_urgent = (priority_level or "").lower() in ["urgent", "high"]
-        slot = target_slot if is_urgent else (target_slot % 4) + 1
+        # Check occupancy in assigned room
+        room_occupancy = self.occupancy.setdefault(assigned_room, {})
+
+        if target_slot in room_occupancy:
+            # Collision detected! Search for next feasible slot in domain [1, 2, 3, 4]
+            # Handout Section 11.6: "Preferred slot 2 was unavailable. Slot 3 is the next feasible conflict-free assignment."
+            feasible_slot = None
+            candidate_slots = [s for s in range(target_slot + 1, 5)] + [s for s in range(1, target_slot)]
+            for s in candidate_slots:
+                if s not in room_occupancy:
+                    feasible_slot = s
+                    break
+
+            if feasible_slot is not None:
+                assigned_slot = feasible_slot
+                room_occupancy[assigned_slot] = request_id
+                notes = (
+                    f"Preferred slot {target_slot} was unavailable. "
+                    f"Slot {assigned_slot} is the next feasible conflict-free assignment."
+                )
+            else:
+                # All 4 slots occupied: conflict cannot be resolved
+                return CSPResult(
+                    success=False,
+                    decision="rejected",
+                    assigned_room=assigned_room,
+                    assigned_slot=None,
+                    destination=assigned_room,
+                    notes=f"No conflict-free slot available in {assigned_room} across slots 1-4.",
+                    timetable={}
+                )
+        else:
+            assigned_slot = target_slot
+            room_occupancy[assigned_slot] = request_id
+            notes = f"Assigned preferred slot {assigned_slot} in {assigned_room}."
 
         return CSPResult(
             success=True,
+            decision="accepted",
             assigned_room=assigned_room,
-            assigned_slot=slot,
-            notes=f"Assigned {assigned_room} at slot {slot} (Priority: {priority_level}).",
-            timetable={"Request": slot}
+            assigned_slot=assigned_slot,
+            destination=assigned_room,
+            notes=notes,
+            timetable={request_id: assigned_slot}
         )
 
     def solve_group_timetable(

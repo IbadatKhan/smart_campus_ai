@@ -55,12 +55,23 @@ class IScheduler(ABC):
     """Abstract Port for CSP resource and timetable allocation."""
 
     @abstractmethod
-    def schedule_service(self, request_id: str, preferred_slot: Optional[int], priority_level: str) -> CSPResult:
+    def schedule_service(
+        self,
+        request_id: str,
+        preferred_slot: Optional[int],
+        priority_level: str,
+        category: str = "AI_Lab_Support",
+        group_id: str = ""
+    ) -> CSPResult:
         """Assigns conflict-free room and time slot for a service request."""
         pass
 
     @abstractmethod
-    def solve_group_timetable(self, groups: List[str], domains: Dict[str, List[int]]) -> CSPResult:
+    def solve_group_timetable(
+        self,
+        groups: Optional[List[str]] = None,
+        domains: Optional[Dict[str, List[int]]] = None
+    ) -> CSPResult:
         """Solves the 6-group examination viva scheduling CSP problem."""
         pass
 
